@@ -65,3 +65,18 @@ def test_cli_plot(sw_result, tmp_path, capsys):
     # Malformed probe point is rejected by the argument parser.
     with pytest.raises(SystemExit):
         main(["plot", str(sw_result), "-p", "oops"])
+
+
+def test_animation_fps(sw_result, tmp_path, capsys):
+    from PIL import Image
+
+    out = tmp_path / "anim"
+    plot_results(sw_result, kinds=["animation"], out_dir=out, fps=2.5)
+    gif = out / "sw_eta.gif"
+    if gif.exists():  # without ffmpeg the animation is a GIF; check its frame duration
+        assert Image.open(gif).info["duration"] == pytest.approx(400, abs=10)
+    with pytest.raises(ValueError, match="fps"):
+        plot_results(sw_result, kinds=["animation"], out_dir=out, fps=0)
+    with pytest.raises(SystemExit):
+        main(["plot", str(sw_result), "--fps", "-1"])
+    assert "must be > 0" in capsys.readouterr().err

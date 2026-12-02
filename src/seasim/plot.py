@@ -407,7 +407,7 @@ class Plotter:
         ax.legend(loc="upper left", bbox_to_anchor=(0.0, -0.18), ncols=min(3, len(self.points)))
         return fig
 
-    def animation(self, path: Path, fps: int = 10) -> Path:
+    def animation(self, path: Path, fps: float = 10.0) -> Path:
         import matplotlib.pyplot as plt
         from matplotlib import animation
 
@@ -450,12 +450,16 @@ def plot_results(
     fmt: str = "png",
     dpi: int = 150,
     show: bool = False,
+    fps: float = 10.0,
 ) -> list[Path]:
     """Write the requested plots of a result file and return their paths.
 
     ``times`` are in seconds (nearest output record; default: the last one).
     Kinds that do not apply to the file (e.g. ``points`` without points) are skipped.
+    ``fps`` is the frame rate of the animation (one frame per output record).
     """
+    if not fps > 0:
+        raise ValueError(f"fps must be > 0, got {fps}")
     mpl = _mpl()
     if not show:
         mpl.use("Agg")
@@ -501,7 +505,7 @@ def plot_results(
                 if points:
                     save(p.probe_series(), "points")
             elif kind == "animation":
-                written.append(p.animation(out / f"{stem}_eta.mp4"))
+                written.append(p.animation(out / f"{stem}_eta.mp4", fps=fps))
         if show:
             plt.show()
         return written

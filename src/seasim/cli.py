@@ -13,6 +13,16 @@ from seasim.plot import ALL_KINDS, DEFAULT_KINDS, plot_results
 from seasim.runner import run
 
 
+def _positive_float(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a number, got {text!r}") from None
+    if not value > 0:
+        raise argparse.ArgumentTypeError(f"must be > 0, got {text}")
+    return value
+
+
 def parse_point(text: str) -> tuple[float, float]:
     try:
         x, y = (float(v) for v in text.split(","))
@@ -59,6 +69,8 @@ def _parser() -> argparse.ArgumentParser:
     pl.add_argument("-o", "--out-dir", help="directory for the images")
     pl.add_argument("--format", default="png", choices=["png", "pdf", "svg"], help="image format")
     pl.add_argument("--dpi", type=int, default=150)
+    pl.add_argument("--fps", type=_positive_float, default=10.0,
+                    help="animation frame rate, one frame per output record (default: 10)")
     pl.add_argument("--show", action="store_true", help="also open the figures in a window")
     return p
 
@@ -73,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
             written = plot_results(
                 args.results, kinds=args.kinds or DEFAULT_KINDS, times=args.times, points=args.points,
                 hovmoller_y=args.hovmoller_y, out_dir=args.out_dir, fmt=args.format, dpi=args.dpi,
-                show=args.show,
+                show=args.show, fps=args.fps,
             )
             for path in written:
                 print(path)

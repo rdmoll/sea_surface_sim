@@ -56,6 +56,7 @@ seasim plot results/storm_surge.nc                         # default set of plot
 seasim plot results/storm_surge.nc -t 43200 -t 172800 \
     -p 100e3,100e3 -p 300e3,100e3 -p 360e3,100e3 -o results/plots
 seasim plot results/wind_waves.nc -k animation             # .mp4 if ffmpeg is installed, else .gif
+seasim plot results/deep_water_waves.nc -k animation --fps 4   # slower playback
 ```
 
 | Kind (`-k`) | What it shows |
@@ -70,7 +71,8 @@ seasim plot results/wind_waves.nc -k animation             # .mp4 if ffmpeg is i
 Elevation uses a diverging blue-red scale centred on zero, with limits shared
 across times so frames are comparable. Speed uses a single-hue blue scale
 starting at zero. Land is gray. Other options: `--format png|pdf|svg`,
-`--dpi`, and `--show` to also open interactive windows. From Python, use
+`--dpi`, `--fps` (animation frame rate; one frame per output record, default 10)
+and `--show` to also open interactive windows. From Python, use
 `seasim.plot.plot_results(...)`.
 
 ## Configuration
