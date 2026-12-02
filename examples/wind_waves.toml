@@ -1,0 +1,43 @@
+# =============================================================================
+# seasim example: short-crested wind sea from a JONSWAP spectrum
+#
+# A phase-resolved linear wave field on a ~1.2 km x 1.2 km periodic patch of
+# deep water. Each output time is computed exactly with FFTs (no time stepping),
+# so the output interval can be chosen freely.
+#
+# Run with:   seasim run examples/wind_waves.toml
+# =============================================================================
+
+[simulation]
+model = "linear_waves"
+title = "JONSWAP wind sea, Hs 2.5 m, Tp 10 s"
+duration = 120.0                  # [s]
+start_time = 2026-01-01T00:00:00
+
+[output]
+file = "../results/wind_waves.nc"
+interval = 2.0                    # [s]
+precision = "float32"
+compression_level = 4
+overwrite = true
+
+[grid]
+# The domain is periodic. Use a cell size well below the peak wavelength
+# (~156 m for Tp = 10 s in deep water) and a domain several wavelengths across.
+# `seasim check` prints how much of the requested Hs the grid resolves.
+nx = 192
+ny = 192
+dx = 6.0                          # [m]
+dy = 6.0
+
+[physics]
+gravity = 9.81
+
+[linear_waves]
+hs = 2.5                          # significant wave height [m]
+tp = 10.0                         # peak period [s]
+gamma = 3.3                       # JONSWAP peak enhancement (1.0 = Pierson-Moskowitz)
+direction = 30.0                  # direction waves travel TOWARD [deg, counter-clockwise from +x]
+spreading = 15.0                  # s in cos^(2s)(dtheta/2); larger = more long-crested
+depth = 500.0                     # uniform water depth [m]
+seed = 42                         # random phase seed; omit for a different sea each run

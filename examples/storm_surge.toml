@@ -1,0 +1,81 @@
+# =============================================================================
+# seasim example: wind-driven storm surge on a sloping continental shelf
+#
+# A 400 km x 200 km channel at 45 N. The sea floor rises from 200 m depth in
+# the west to a coastline in the east. An onshore (eastward) wind ramps up over
+# 6 hours and piles water up against the coast; Earth's rotation turns part of
+# the response into an along-shore current and coastally trapped waves.
+#
+# Run with:   seasim run examples/storm_surge.toml
+# Validate:   seasim check examples/storm_surge.toml
+#
+# Units are SI throughout (m, s, kg). Relative paths are relative to this file.
+# Every key except those in [simulation] and [grid] is optional; the values
+# shown for optional keys are explained in the comments.
+# =============================================================================
+
+[simulation]
+model = "shallow_water"           # "shallow_water" or "linear_waves"
+title = "Storm surge on a sloping shelf"
+duration = 172800.0               # simulated time [s] (2 days)
+start_time = 2026-01-01T00:00:00  # reference time for the NetCDF time axis
+
+[output]
+file = "../results/storm_surge.nc"
+interval = 1800.0                 # [s]; duration must be a whole multiple of it
+precision = "float32"             # "float32" or "float64"
+compression_level = 4             # zlib level 0 (off) .. 9
+overwrite = true                  # replace an existing output file
+
+[grid]
+nx = 100                          # cells in x (west -> east)
+ny = 50                           # cells in y (south -> north)
+dx = 4000.0                       # cell size [m]
+dy = 4000.0
+
+[physics]
+gravity = 9.81                    # [m/s^2]
+rho_water = 1025.0                # [kg/m^3]
+latitude = 45.0                   # [deg]; sets f0 = 2*Omega*sin(lat). Or give coriolis_f0 [1/s]
+beta = 0.0                        # df/dy [1/(m s)]; 0 = f-plane
+
+[shallow_water]
+nonlinear = true                  # false: linearised equations (no advection, H = h in fluxes)
+time_scheme = "rk4"               # "rk4" or "rk3" (SSP Runge-Kutta)
+# dt = 20.0                       # time step [s]; omit to choose it automatically from cfl
+cfl = 0.5                         # safety factor for the automatic time step, (0, 1]
+quadratic_drag = 2.5e-3           # bottom drag coefficient Cd (stress = rho Cd |u| u)
+linear_drag = 0.0                 # linear bottom friction rate [1/s]
+viscosity = 50.0                  # horizontal eddy viscosity [m^2/s]
+min_depth = 2.0                   # [m]; cells with shallower still-water depth are land
+boundary_x = "wall"               # "wall" (closed, free slip) or "periodic"
+boundary_y = "periodic"
+sponge_width = 10                 # absorbing layer width [cells]; 0 disables
+sponge_rate = 2.0e-4              # damping rate at the outer edge of the sponge [1/s]
+sponge_sides = ["west"]           # any of "west", "east", "south", "north" (wall sides only)
+
+[bathymetry]
+# type = "flat"     : uniform `depth`
+# type = "slope"    : linear from `depth_start` (x=0 or y=0) to `depth_end` along `slope_axis`
+# type = "seamount" : `depth` minus a Gaussian of `height` and `radius` centred at (x0, y0);
+#                     a seamount higher than `depth` becomes an island
+# type = "file"     : `file` = .npy / .csv / .txt array of shape (ny, nx)
+# Depth is positive downward; negative values (or below min_depth) are land.
+type = "slope"
+depth_start = 200.0               # [m] at x = 0
+depth_end = -20.0                 # [m] at x = nx*dx (negative: dry land)
+slope_axis = "x"
+
+[initial_condition]
+# type = "rest"     : flat surface, no motion
+# type = "gaussian" : Gaussian hump of `amplitude` and e-folding `radius` at (x0, y0)
+#                     (defaults: domain centre)
+# type = "seiche"   : amplitude * cos(mode_x*pi*x/Lx) * cos(mode_y*pi*y/Ly) (2*pi on periodic axes)
+type = "rest"
+
+[wind]
+u10 = 20.0                        # eastward wind at 10 m [m/s]
+v10 = 0.0                         # northward wind at 10 m [m/s]
+drag_coefficient = 1.3e-3         # air-sea drag coefficient
+rho_air = 1.225                   # [kg/m^3]
+ramp_time = 21600.0               # wind rises smoothly from 0 over this time [s]

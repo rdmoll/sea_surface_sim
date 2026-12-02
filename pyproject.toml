@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sea-surface-sim"
+version = "0.1.0"
+description = "Sea surface hydrodynamics simulator (shallow-water and linear spectral wave models) configured via TOML, writing NetCDF4 output."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "netCDF4>=1.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+seasim = "seasim.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/seasim"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
