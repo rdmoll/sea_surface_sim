@@ -35,7 +35,7 @@ def _require(condition: bool, message: str) -> None:
 
 @dataclass
 class SimulationConfig:
-    model: Literal["shallow_water", "linear_waves"]
+    model: Literal["shallow_water", "linear_waves", "nonlinear_waves"]
     duration: float  # s
     title: str = "Sea surface simulation"
     start_time: datetime = datetime(2000, 1, 1)
@@ -188,21 +188,58 @@ class WindConfig:
 
 
 @dataclass
-class LinearWavesConfig:
-    hs: float = 1.0  # m, significant wave height
-    tp: float = 8.0  # s, peak period
+class SeaStateConfig:
+    """Sea state shared by the wave models: a JONSWAP spectrum or a regular wave train."""
+
+    spectrum: Literal["jonswap", "regular"] = "jonswap"
+    hs: float = 1.0  # m, significant wave height (jonswap)
+    amplitude: float = 0.5  # m, first-harmonic amplitude (regular)
+    tp: float = 8.0  # s, peak period (jonswap) or wave period (regular)
     gamma: float = 3.3  # JONSWAP peak enhancement (1 = Pierson-Moskowitz)
     direction: float = 0.0  # deg, direction waves travel TOWARD, counter-clockwise from +x
-    spreading: float = 10.0  # s in cos^(2s)(theta/2) directional spreading
-    depth: float = 1000.0  # m, uniform water depth
-    seed: int | None = None  # random seed for the wave phases
+    spreading: float = 10.0  # s in cos^(2s)(theta/2) directional spreading (jonswap)
+    depth: float | None = None  # m, uniform water depth; omit for infinitely deep water
+    seed: int | None = None  # random seed for the wave phases (jonswap)
+
+    _section = "linear_waves"
 
     def validate(self) -> None:
-        _require(self.hs > 0, "linear_waves.hs must be > 0")
-        _require(self.tp > 0, "linear_waves.tp must be > 0")
-        _require(self.gamma >= 1, "linear_waves.gamma must be >= 1")
-        _require(0 <= self.spreading <= 150, "linear_waves.spreading must be in [0, 150]")
-        _require(self.depth > 0, "linear_waves.depth must be > 0")
+        sec = self._section
+        _require(self.hs > 0, f"{sec}.hs must be > 0")
+        _require(self.amplitude > 0, f"{sec}.amplitude must be > 0")
+        _require(self.tp > 0, f"{sec}.tp must be > 0")
+        _require(self.gamma >= 1, f"{sec}.gamma must be >= 1")
+        _require(0 <= self.spreading <= 150, f"{sec}.spreading must be in [0, 150]")
+        _require(self.depth is None or self.depth > 0, f"{sec}.depth must be > 0 (omit it for deep water)")
+
+
+@dataclass
+class LinearWavesConfig(SeaStateConfig):
+    _section = "linear_waves"
+
+
+@dataclass
+class NonlinearWavesConfig(SeaStateConfig):
+    order: int = 3  # HOS nonlinear order M (1 = linear)
+    dt: float | None = None  # s; omit for tp / 32
+    ramp_time: float = 0.0  # s; nonlinear terms are switched on smoothly over this time
+    dealias_fraction: float | None = None  # kept fraction of the Nyquist wavenumber; default 2/(order+1)
+
+    _section = "nonlinear_waves"
+
+    def validate(self) -> None:
+        super().validate()
+        _require(1 <= self.order <= 8, "nonlinear_waves.order must be in 1..8")
+        _require(self.dt is None or self.dt > 0, "nonlinear_waves.dt must be > 0")
+        _require(self.ramp_time >= 0, "nonlinear_waves.ramp_time must be >= 0")
+        _require(
+            self.dealias_fraction is None or 0 < self.dealias_fraction <= 1,
+            "nonlinear_waves.dealias_fraction must be in (0, 1]",
+        )
+
+    @property
+    def kept_fraction(self) -> float:
+        return self.dealias_fraction if self.dealias_fraction is not None else min(1.0, 2.0 / (self.order + 1))
 
 
 # --------------------------------------------------------------------------- top level
@@ -217,11 +254,13 @@ _SECTIONS: dict[str, type] = {
     "initial_condition": InitialConditionConfig,
     "wind": WindConfig,
     "linear_waves": LinearWavesConfig,
+    "nonlinear_waves": NonlinearWavesConfig,
 }
 _REQUIRED_SECTIONS = ("simulation", "grid")
 _MODEL_SECTIONS = {
     "shallow_water": {"shallow_water", "bathymetry", "initial_condition", "wind"},
     "linear_waves": {"linear_waves"},
+    "nonlinear_waves": {"nonlinear_waves"},
 }
 
 
@@ -236,6 +275,7 @@ class Config:
     initial_condition: InitialConditionConfig = field(default_factory=InitialConditionConfig)
     wind: WindConfig = field(default_factory=WindConfig)
     linear_waves: LinearWavesConfig = field(default_factory=LinearWavesConfig)
+    nonlinear_waves: NonlinearWavesConfig = field(default_factory=NonlinearWavesConfig)
     # Not user settable:
     base_dir: Path = field(default_factory=Path.cwd)  # relative paths resolve against this
     source_text: str = ""  # raw TOML, embedded in the output for reproducibility
@@ -257,10 +297,10 @@ class Config:
             abs(ratio - round(ratio)) < 1e-9 * max(1.0, ratio) and round(ratio) >= 1,
             "simulation.duration must be a positive integer multiple of output.interval",
         )
-        if self.simulation.model == "linear_waves":
+        if self.simulation.model in ("linear_waves", "nonlinear_waves"):
             _require(
                 self.grid.nx >= 2 and self.grid.ny >= 2,
-                "the linear_waves model needs grid.nx and grid.ny >= 2",
+                f"the {self.simulation.model} model needs grid.nx and grid.ny >= 2",
             )
         if self.simulation.model == "shallow_water":
             sw = self.shallow_water

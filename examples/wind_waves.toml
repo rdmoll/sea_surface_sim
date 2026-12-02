@@ -34,10 +34,11 @@ dy = 6.0
 gravity = 9.81
 
 [linear_waves]
+spectrum = "jonswap"              # "jonswap" (random sea) or "regular" (one wave train, uses `amplitude`)
 hs = 2.5                          # significant wave height [m]
 tp = 10.0                         # peak period [s]
 gamma = 3.3                       # JONSWAP peak enhancement (1.0 = Pierson-Moskowitz)
 direction = 30.0                  # direction waves travel TOWARD [deg, counter-clockwise from +x]
 spreading = 15.0                  # s in cos^(2s)(dtheta/2); larger = more long-crested
-depth = 500.0                     # uniform water depth [m]
+depth = 500.0                     # uniform water depth [m]; omit for infinitely deep water
 seed = 42                         # random phase seed; omit for a different sea each run

@@ -38,6 +38,7 @@ VARIABLE_ATTRS: dict[str, dict[str, str]] = {
     # scalar time series
     "volume_anomaly": {"long_name": "domain-integrated elevation (volume anomaly)", "units": "m3"},
     "energy": {"long_name": "total (potential + kinetic) energy", "units": "J"},
+    "energy_density": {"long_name": "mean wave energy per unit surface area", "units": "J m-2"},
     "eta_max": {"long_name": "maximum sea surface elevation", "units": "m"},
     "eta_min": {"long_name": "minimum sea surface elevation", "units": "m"},
     "speed_max": {"long_name": "maximum depth-averaged current speed", "units": "m s-1"},
@@ -47,6 +48,7 @@ VARIABLE_ATTRS: dict[str, dict[str, str]] = {
 _MODEL_NOTES = {
     "shallow_water": "u and v are depth-averaged velocities interpolated to cell centres.",
     "linear_waves": "u, v and w are linear-theory orbital velocities at the mean water surface.",
+    "nonlinear_waves": "u, v and w are water velocities at the (moving) free surface, from the HOS solution.",
 }
 
 

@@ -3,12 +3,17 @@
 A Python simulator for sea surface hydrodynamics. All parameters come from a
 TOML file and results are written to NetCDF4.
 
-Two models are included:
+Three models are included:
 
 | Model | `simulation.model` | Use it for | Method |
 |---|---|---|---|
 | Shallow water | `"shallow_water"` | Storm surge, wind set-up, tides and seiches, tsunami propagation, coastal currents: long waves whose wavelength is much larger than the depth | 2-D nonlinear rotating shallow-water equations, finite differences on an Arakawa C-grid, RK3/RK4 time stepping |
-| Linear waves | `"linear_waves"` | Wind seas and swell: short, dispersive surface gravity waves | Phase-resolved superposition of linear (Airy) waves from a JONSWAP spectrum with directional spreading, evaluated exactly with FFTs |
+| Linear waves | `"linear_waves"` | Wind seas and swell of small steepness, in deep or finite depth | Phase-resolved superposition of linear (Airy) waves from a JONSWAP spectrum with directional spreading, evaluated exactly with FFTs |
+| Nonlinear waves | `"nonlinear_waves"` | Steep seas in deep water, including nonlinear wave-wave interaction, sharpened crests, modulational instability and extreme (rogue) waves; finite depth is also supported | High-Order Spectral (HOS) method for the fully nonlinear potential-flow equations, pseudo-spectral FFTs, integrating-factor RK4 |
+
+The two wave models take the same sea-state keys, so a linear and a nonlinear
+run of the same sea are easy to compare. Omitting `depth` means infinitely deep
+water in both.
 
 ## Installation
 
@@ -27,6 +32,7 @@ pip install -e ".[dev]"     # adds pytest
 seasim check examples/storm_surge.toml   # validate a config and show time step, resolution, etc.
 seasim run examples/storm_surge.toml     # run it
 seasim run examples/wind_waves.toml -o waves.nc --overwrite
+seasim run examples/deep_water_waves.toml  # nonlinear deep-water sea
 python -m seasim run my_config.toml      # equivalent
 ```
 
@@ -69,23 +75,25 @@ starting at zero. Land is gray. Other options: `--format png|pdf|svg`,
 
 ## Configuration
 
-The two files in [examples/](examples/) are the reference documentation: they
+The files in [examples/](examples/) are the reference documentation: they
 list every key with its unit and meaning.
 
 - [examples/storm_surge.toml](examples/storm_surge.toml): a shallow-water storm surge on a sloping shelf
-- [examples/wind_waves.toml](examples/wind_waves.toml): a JONSWAP wind sea
+- [examples/wind_waves.toml](examples/wind_waves.toml): a JONSWAP wind sea (linear)
+- [examples/deep_water_waves.toml](examples/deep_water_waves.toml): a steep JONSWAP sea in deep water (nonlinear, HOS)
 
 | Section | Used by | Contents |
 |---|---|---|
-| `[simulation]` (required) | both | `model`, `duration`, `title`, `start_time` |
-| `[grid]` (required) | both | `nx`, `ny`, `dx`, `dy` |
-| `[output]` | both | `file`, `interval`, `precision`, `compression_level`, `overwrite` |
-| `[physics]` | both | `gravity`, `rho_water`, `latitude` or `coriolis_f0`, `beta` |
+| `[simulation]` (required) | all | `model`, `duration`, `title`, `start_time` |
+| `[grid]` (required) | all | `nx`, `ny`, `dx`, `dy` |
+| `[output]` | all | `file`, `interval`, `precision`, `compression_level`, `overwrite` |
+| `[physics]` | all | `gravity`, `rho_water`; shallow water also uses `latitude` or `coriolis_f0`, `beta` |
 | `[shallow_water]` | shallow water | numerics (`time_scheme`, `dt`/`cfl`), friction, viscosity, `nonlinear`, boundaries, sponge layers, `min_depth` |
 | `[bathymetry]` | shallow water | `flat`, `slope`, `seamount` (or island), or `file` (`.npy`/`.csv`/`.txt` of shape `(ny, nx)`) |
 | `[initial_condition]` | shallow water | `rest`, `gaussian` hump, or `seiche` mode |
 | `[wind]` | shallow water | uniform 10 m wind (`u10`, `v10`), drag coefficient, spin-up `ramp_time` |
-| `[linear_waves]` | linear waves | `hs`, `tp`, `gamma`, `direction`, `spreading`, `depth`, `seed` |
+| `[linear_waves]` | linear waves | sea state: `spectrum` (`jonswap` or `regular`), `hs` or `amplitude`, `tp`, `gamma`, `direction`, `spreading`, `depth` (omit for deep water), `seed` |
+| `[nonlinear_waves]` | nonlinear waves | the same sea-state keys, plus `order` (HOS order M), `dt`, `ramp_time`, `dealias_fraction` |
 
 Rules:
 - Units are SI. Unknown sections and keys are errors, so a typo fails loudly instead of being ignored.
@@ -109,11 +117,12 @@ File contents:
 | `time` | `(time)` | seconds since `simulation.start_time`; unlimited dimension |
 | `x`, `y` | `(x)`, `(y)` | cell-centre coordinates [m] |
 | `eta` | `(time, y, x)` | surface elevation above still water [m] |
-| `u`, `v` | `(time, y, x)` | velocities [m/s]: depth-averaged (shallow water) or surface orbital (linear waves), at cell centres |
-| `w` | `(time, y, x)` | surface vertical velocity, linear waves only |
+| `u`, `v` | `(time, y, x)` | velocities [m/s]: depth-averaged (shallow water) or at the sea surface (wave models), at cell centres |
+| `w` | `(time, y, x)` | surface vertical velocity, wave models only |
 | `depth`, `land_mask` | `(y, x)` | shallow water only; land cells are missing values in `eta`, `u`, `v` |
 | `volume_anomaly`, `energy`, `eta_min`, `eta_max`, `speed_max` | `(time)` | shallow-water diagnostics |
-| `eta_min`, `eta_max`, `hs_estimate` | `(time)` | linear-wave diagnostics |
+| `eta_min`, `eta_max`, `hs_estimate` | `(time)` | wave-model diagnostics |
+| `energy_density` | `(time)` | nonlinear waves: mean wave energy per unit area [J/m²] |
 
 The global attribute `configuration_toml` holds the complete input file, so
 every result can be reproduced. Each record is flushed as soon as it is
@@ -146,6 +155,21 @@ ds.eta.sel(y=100e3, method="nearest").plot(x="x", y="time")
 - Every output time is computed exactly, so there is no accumulating time-stepping error.
 - `seasim check` reports how much of the requested `Hs` the grid resolves. It warns when the grid cuts off a significant part of the spectrum.
 
+**Nonlinear waves** (`src/seasim/models/nonlinear_waves.py`)
+- Equations: the fully nonlinear potential-flow free-surface equations (Zakharov form), written for the surface elevation and the velocity potential at the surface.
+- Vertical velocity at the surface comes from the HOS expansion (West et al. 1987; Dommermuth & Yue 1987), truncated consistently at order `order`:
+  - `order = 1` reproduces linear theory exactly;
+  - `order = 3` (the default) includes four-wave interactions, which drive modulational instability and rogue-wave formation;
+  - higher orders improve accuracy for steeper waves but cost more.
+- Depth: omit `depth` for infinitely deep water, or give a finite depth.
+- De-aliasing: only wavenumbers below `dealias_fraction` of the Nyquist wavenumber are kept (default `2/(order+1)`). The shortest wave represented is therefore `2 dx / dealias_fraction`.
+- Time stepping: integrating-factor RK4. The linear part is integrated exactly, so the default time step of `tp / 32` is set by accuracy, not stability.
+- Starting state: a linear sea state, with the nonlinear terms switched on over `ramp_time` to avoid start-up transients. For a regular wave in deep water, the run starts from the third-order Stokes solution instead.
+- Limitations:
+  - Waves cannot break: if the sea gets too steep, the solution blows up and the run stops with an error.
+  - Depth is uniform and the domain is periodic.
+  - There is no wind input or dissipation.
+
 ## Tests
 
 ```bash
@@ -158,7 +182,10 @@ The tests check the physics against analytic results:
 - the period of a standing gravity wave matches the dispersion relation;
 - the slope from steady wind setup equals `tau / (rho g h)`;
 - sponge layers absorb waves;
-- the generated wave field has the requested `Hs` and direction, and `w = d(eta)/dt`.
+- the generated wave field has the requested `Hs` and direction, and `w = d(eta)/dt`;
+- HOS at `order = 1` matches linear theory to round-off, in deep and finite depth;
+- an HOS Stokes wave keeps its shape and travels at the nonlinear phase speed `sqrt(g/k) (1 + (ka)^2/2)`, which linear theory misses;
+- HOS conserves energy in a random sea, and the sea develops positive skewness (crests higher than troughs are deep).
 
 They also cover config validation, the NetCDF output and plotting.
 
@@ -170,7 +197,9 @@ src/seasim/
   config.py               TOML loading and validation (dataclasses)
   domain.py               grid coordinates, bathymetry, initial conditions
   models/shallow_water.py shallow-water solver
-  models/linear_waves.py  spectral wave model
+  models/linear_waves.py  linear spectral wave model
+  models/nonlinear_waves.py  nonlinear HOS wave model
+  spectrum.py             JONSWAP, directional spreading, dispersion, random sea states
   output.py               NetCDF4 writer
   plot.py                 plots of result files (`seasim plot`)
   runner.py               runs a model and writes the output

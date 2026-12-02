@@ -40,7 +40,7 @@ DIVERGING = ["#0e3d7e", "#2370cd", "#6aabf1", "#b6d5f8", "#efefef", "#f6c1bd", "
 ALL_KINDS = ("map", "speed", "timeseries", "hovmoller", "points", "animation")
 DEFAULT_KINDS = ("map", "speed", "timeseries", "hovmoller", "points")
 
-_DIAGNOSTICS = ("eta_max", "eta_min", "speed_max", "volume_anomaly", "energy", "hs_estimate")
+_DIAGNOSTICS = ("eta_max", "eta_min", "speed_max", "volume_anomaly", "energy", "hs_estimate", "energy_density")
 
 
 def _mpl():
@@ -203,6 +203,11 @@ def _nice(value: float) -> float:
 
 
 
+def _pretty_units(units: str) -> str:
+    """CF unit strings ("m s-1", "J m-2", "m3") in the usual printed form."""
+    return {"m s-1": "m/s", "J m-2": "J/m²", "m3": "m³"}.get(units, units)
+
+
 # ----------------------------------------------------------------------------- plots
 
 
@@ -313,7 +318,7 @@ class Plotter:
                              cmap=_sequential_cmap(), vmin=0.0, vmax=self.speed_lim, shading="flat")
         self._mark_points(ax)
         self._map_axes(ax)
-        kind = "Surface orbital speed" if self.r.model == "linear_waves" else "Depth-averaged current speed"
+        kind = "Depth-averaged current speed" if self.r.model == "shallow_water" else "Surface orbital speed"
         ax.set_title(f"{kind} at t = {_fmt_time(self.r.time[index], self.tu)}")
         fig.suptitle(self.r.title, x=0.02, ha="left", color=INK_2, fontsize=9)
         cb = fig.colorbar(mesh, ax=ax, shrink=0.85, pad=0.02)
@@ -335,7 +340,7 @@ class Plotter:
             var = self.r.nc[name]
             ax.plot(t, var[:], color=SERIES[0])
             ax.set_title(var.long_name[:1].upper() + var.long_name[1:], fontsize=10)
-            ax.set_ylabel(getattr(var, "units", "").replace("m s-1", "m/s"))
+            ax.set_ylabel(_pretty_units(getattr(var, "units", "")))
             ax.grid(axis="y")
             ax.ticklabel_format(axis="y", style="sci", scilimits=(-3, 4), useMathText=True)
         axes[-1, 0].set_xlabel(f"Time ({self.tu.label})")

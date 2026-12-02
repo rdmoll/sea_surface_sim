@@ -1,0 +1,54 @@
+# =============================================================================
+# seasim example: nonlinear wind sea in deep water (High-Order Spectral method)
+#
+# A steep, long-crested JONSWAP sea on a ~1.5 km x 1.5 km periodic patch of
+# infinitely deep water. Nonlinear wave-wave interactions sharpen the crests,
+# flatten the troughs and, through modulational instability, focus energy
+# into short-lived groups of unusually high waves.
+#
+# Run with:   seasim run examples/deep_water_waves.toml
+# Plot with:  seasim plot results/deep_water_waves.nc
+# =============================================================================
+
+[simulation]
+model = "nonlinear_waves"
+title = "Nonlinear deep-water sea, Hs 5 m, Tp 10 s"
+duration = 300.0                  # [s]
+start_time = 2026-01-01T00:00:00
+
+[output]
+file = "../results/deep_water_waves.nc"
+interval = 5.0                    # [s]
+precision = "float32"
+compression_level = 4
+overwrite = true
+
+[grid]
+# Doubly periodic. Only wavenumbers below dealias_fraction * Nyquist are kept,
+# so the shortest wave represented here is 2 * dx / dealias_fraction = 32 m.
+nx = 192
+ny = 192
+dx = 8.0                          # [m]
+dy = 8.0
+
+[physics]
+gravity = 9.81
+rho_water = 1025.0                # used for the energy diagnostic
+
+[nonlinear_waves]
+# --- sea state (same keys as [linear_waves]) ---
+spectrum = "jonswap"              # "jonswap" (random sea) or "regular" (one wave train)
+hs = 5.0                          # significant wave height [m] (jonswap)
+# amplitude = 2.0                 # first-harmonic amplitude [m] (regular)
+tp = 10.0                         # peak period / wave period [s]
+gamma = 3.3                       # JONSWAP peak enhancement (1.0 = Pierson-Moskowitz)
+direction = 0.0                   # direction waves travel TOWARD [deg, counter-clockwise from +x]
+spreading = 40.0                  # s in cos^(2s)(dtheta/2); large = long-crested
+# depth = 200.0                   # water depth [m]; omit for infinitely deep water
+seed = 7                          # random phase seed; omit for a different sea each run
+
+# --- HOS numerics ---
+order = 3                         # nonlinear order M: 1 = linear, 3 = four-wave interactions
+# dt = 0.3                        # time step [s]; default tp / 32
+ramp_time = 50.0                  # switch nonlinearity on over ~5 wave periods [s]
+# dealias_fraction = 0.5          # kept fraction of the Nyquist wavenumber; default 2 / (order + 1)
