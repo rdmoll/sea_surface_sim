@@ -82,7 +82,7 @@ list every key with its unit and meaning.
 
 - [examples/storm_surge.toml](examples/storm_surge.toml): a shallow-water storm surge on a sloping shelf
 - [examples/wind_waves.toml](examples/wind_waves.toml): a JONSWAP wind sea (linear)
-- [examples/deep_water_waves.toml](examples/deep_water_waves.toml): a steep JONSWAP sea in deep water (nonlinear, HOS)
+- [examples/deep_water_waves.toml](examples/deep_water_waves.toml): a steep JONSWAP sea in deep water (nonlinear, High-Order Spectral (HOS) method)
 
 | Section | Used by | Contents |
 |---|---|---|
@@ -159,7 +159,7 @@ ds.eta.sel(y=100e3, method="nearest").plot(x="x", y="time")
 
 **Nonlinear waves** (`src/seasim/models/nonlinear_waves.py`)
 - Equations: the fully nonlinear potential-flow free-surface equations (Zakharov form), written for the surface elevation and the velocity potential at the surface.
-- Vertical velocity at the surface comes from the HOS expansion (West et al. 1987; Dommermuth & Yue 1987), truncated consistently at order `order`:
+- Vertical velocity at the surface comes from the High-Order Spectral (HOS) expansion (West et al. 1987; Dommermuth & Yue 1987), truncated consistently at order `order`:
   - `order = 1` reproduces linear theory exactly;
   - `order = 3` (the default) includes four-wave interactions, which drive modulational instability and rogue-wave formation;
   - higher orders improve accuracy for steeper waves but cost more.

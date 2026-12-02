@@ -1,5 +1,6 @@
 # =============================================================================
-# seasim example: nonlinear wind sea in deep water (High-Order Spectral method)
+# seasim example: nonlinear wind sea in deep water, simulated with the
+# High-Order Spectral (HOS) method
 #
 # A steep, long-crested JONSWAP sea on a ~1.5 km x 1.5 km periodic patch of
 # infinitely deep water. Nonlinear wave-wave interactions sharpen the crests,
@@ -47,7 +48,7 @@ spreading = 40.0                  # s in cos^(2s)(dtheta/2); large = long-creste
 # depth = 200.0                   # water depth [m]; omit for infinitely deep water
 seed = 7                          # random phase seed; omit for a different sea each run
 
-# --- HOS numerics ---
+# --- HOS (High-Order Spectral) numerics ---
 order = 3                         # nonlinear order M: 1 = linear, 3 = four-wave interactions
 # dt = 0.3                        # time step [s]; default tp / 32
 ramp_time = 50.0                  # switch nonlinearity on over ~5 wave periods [s]
