@@ -103,6 +103,34 @@ Rules:
 - Relative paths in the config are resolved against the config file's directory.
 - The output file is not overwritten unless `overwrite = true` or `--overwrite` is given.
 
+### Choosing a sea state from the WMO sea state code
+
+The World Meteorological Organization sea state code (WMO code table 3700)
+classifies the sea by significant wave height only, which corresponds to `hs`
+in `[linear_waves]` and `[nonlinear_waves]`:
+
+| WMO code | Description | Significant wave height (`hs`) |
+|---|---|---|
+| 0 | Calm (glassy) | 0 m |
+| 1 | Calm (rippled) | 0 – 0.1 m |
+| 2 | Smooth (wavelets) | 0.1 – 0.5 m |
+| 3 | Slight | 0.5 – 1.25 m |
+| 4 | Moderate | 1.25 – 2.5 m |
+| 5 | Rough | 2.5 – 4 m |
+| 6 | Very rough | 4 – 6 m |
+| 7 | High | 6 – 9 m |
+| 8 | Very high | 9 – 14 m |
+| 9 | Phenomenal | over 14 m |
+
+The code says nothing about the other sea-state keys, so choose them separately:
+- **`tp`:** for a fully developed wind sea, Tp ≈ 5 √Hs (Hs in m, Tp in s). A shorter period gives a younger, steeper sea.
+- **`gamma`:** 3.3 suits a growing wind sea; 1.0 (Pierson-Moskowitz) suits a fully developed one.
+- **`spreading`, `direction`:** how short- or long-crested the waves are and where they travel.
+
+For example, `hs = 5.0` with `tp = 10.0` (as in `examples/deep_water_waves.toml`) is code 6, a fairly young very rough sea.
+
+For `nonlinear_waves`, steepness limits stability rather than the code itself. The steepness is roughly kₚ·Hs/2, where kₚ is the peak wavenumber (≈ 4π²/(g Tp²) in deep water). Values around 0.1 run well. High codes with short periods approach breaking, and the run then stops with an error.
+
 ## Output format: NetCDF4
 
 Results go to NetCDF4 rather than hand-structured HDF5. The data are gridded
