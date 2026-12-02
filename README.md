@@ -17,7 +17,8 @@ Requires Python 3.11 or newer.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"     # numpy, netCDF4 and (dev) pytest
+pip install -e ".[plot]"    # numpy, netCDF4 and matplotlib (for `seasim plot`)
+pip install -e ".[dev]"     # adds pytest
 ```
 
 ## Usage
@@ -41,6 +42,30 @@ cfg = load_config("examples/storm_surge.toml")
 cfg.wind.u10 = 25.0          # parameters can be changed before running
 path = run(cfg, output_file="surge_25ms.nc", overwrite=True)
 ```
+
+## Plotting results
+
+```bash
+seasim plot results/storm_surge.nc                         # default set of plots, written next to the file
+seasim plot results/storm_surge.nc -t 43200 -t 172800 \
+    -p 100e3,100e3 -p 300e3,100e3 -p 360e3,100e3 -o results/plots
+seasim plot results/wind_waves.nc -k animation             # .mp4 if ffmpeg is installed, else .gif
+```
+
+| Kind (`-k`) | What it shows |
+|---|---|
+| `map` | Sea surface elevation at the chosen times (`-t SECONDS`, nearest record; default: last), with current arrows for shallow-water runs |
+| `speed` | Current speed (depth-averaged or surface orbital) at the same times |
+| `timeseries` | The scalar diagnostics, one panel per quantity |
+| `hovmoller` | Elevation along x against time at a fixed y (`--y METRES`, default: domain centre) |
+| `points` | Elevation time series at probe locations (`-p X,Y` in metres, up to 8); also marked on the maps |
+| `animation` | Elevation over the whole run (not in the default set because it is slower) |
+
+Elevation uses a diverging blue-red scale centred on zero, with limits shared
+across times so frames are comparable. Speed uses a single-hue blue scale
+starting at zero. Land is gray. Other options: `--format png|pdf|svg`,
+`--dpi`, and `--show` to also open interactive windows. From Python, use
+`seasim.plot.plot_results(...)`.
 
 ## Configuration
 
@@ -97,7 +122,7 @@ written, so an interrupted run leaves a valid file.
 Reading results:
 
 ```python
-import xarray as xr          # pip install xarray matplotlib
+import xarray as xr          # pip install xarray
 ds = xr.open_dataset("results/storm_surge.nc")
 ds.eta.isel(time=-1).plot()
 ds.eta.sel(y=100e3, method="nearest").plot(x="x", y="time")
@@ -135,7 +160,7 @@ The tests check the physics against analytic results:
 - sponge layers absorb waves;
 - the generated wave field has the requested `Hs` and direction, and `w = d(eta)/dt`.
 
-They also cover config validation and the NetCDF output.
+They also cover config validation, the NetCDF output and plotting.
 
 ## Project layout
 
@@ -147,6 +172,7 @@ src/seasim/
   models/shallow_water.py shallow-water solver
   models/linear_waves.py  spectral wave model
   output.py               NetCDF4 writer
+  plot.py                 plots of result files (`seasim plot`)
   runner.py               runs a model and writes the output
   cli.py                  `seasim` command
 tests/
