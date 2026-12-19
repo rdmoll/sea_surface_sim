@@ -169,6 +169,8 @@ ds.eta.sel(y=100e3, method="nearest").plot(x="x", y="time")
 
 ## Numerical methods and limits
 
+The full equations solved by each model, with the spectrum, forcing, boundary conditions and numerical schemes, are written out in [docs/governing_equations.md](docs/governing_equations.md).
+
 **Shallow water** (`src/seasim/models/shallow_water.py`)
 - Grid and conservation: C-grid with flux-form continuity, so volume is conserved to round-off.
 - Time step: chosen automatically from the gravity-wave CFL condition, viscosity and damping rates. It is then adjusted so outputs fall exactly on the output interval.
